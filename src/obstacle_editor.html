@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>FHP-III · редактор препятствий</title>
+<style>
+  :root {
+    --bg:          #0a0a0a;
+    --panel:       #141414;
+    --panel-2:     #1c1c1c;
+    --text:        #e6e6e6;
+    --muted:       #8a8a8a;
+    --border:      #2a2a2a;
+
+    --purple:      #5b21b6;
+    --purple-hi:   #7c3aed;
+    --purple-edge: #4c1d95;
+
+    --green:       #15803d;
+    --green-hi:    #22c55e;
+
+    --dark-red:    #7a1c2c;
+    --dark-red-hi: #9a2436;
+    --dark-red-edge: #5f1422;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+  }
+  h1 {
+    font-size: 18px; margin: 0 0 14px 0;
+    color: var(--purple-hi);
+    letter-spacing: 0.3px;
+  }
+  .top { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+  .col { display: flex; flex-direction: column; gap: 4px; }
+  label { font-size: 12px; color: var(--muted); }
+  input[type=number] {
+    width: 86px; padding: 5px 7px;
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type=number]:focus {
+    outline: none;
+    border-color: var(--purple-hi);
+  }
+  select {
+    width: 168px; padding: 5px 7px;
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    font-size: 13px;
+  }
+  select:focus { outline: none; border-color: var(--purple-hi); }
+  details.advanced {
+    margin: 0 0 14px 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    max-width: 100%;
+    color: var(--text);
+  }
+  details.advanced summary {
+    padding: 8px 10px;
+    cursor: pointer;
+    color: var(--purple-hi);
+    font-size: 13px;
+    font-weight: 500;
+    list-style: revert;
+  }
+  details.advanced[open] summary { border-bottom: 1px solid var(--border); }
+  details.advanced .advanced-grid {
+    padding: 10px;
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  label.checkbox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 13px;
+    margin-top: 18px;
+    cursor: pointer;
+    user-select: none;
+  }
+  label.checkbox input[type=checkbox] {
+    accent-color: var(--purple-hi);
+    width: 14px; height: 14px;
+  }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    padding: 6px 12px;
+    background: var(--purple); color: #fff;
+    border: 1px solid var(--purple-edge); border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  button:hover { background: var(--purple-hi); border-color: var(--purple-hi); }
+  button.active { background: var(--green); border-color: var(--green-hi); }
+  button.active:hover { background: var(--green-hi); }
+  button.danger { background: var(--dark-red); border-color: var(--dark-red-edge); }
+  button.danger:hover { background: var(--dark-red-hi); border-color: var(--dark-red-hi); }
+  canvas {
+    display: block;
+    border: 1px solid var(--purple-edge);
+    background: #000;
+    cursor: crosshair;
+    image-rendering: pixelated;
+  }
+  #status {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 18px;
+  }
+  button.primary {
+    background: var(--dark-red);
+    border-color: var(--dark-red-hi);
+    font-weight: 600;
+  }
+  button.primary:hover { background: var(--dark-red-hi); border-color: var(--dark-red-hi); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #progress {
+    display: none;
+    margin: 16px 0;
+    padding: 12px 16px;
+    background: var(--panel);
+    border-left: 3px solid var(--green-hi);
+    border-radius: 4px;
+    max-width: 900px;
+  }
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 2px solid var(--border); border-top-color: var(--green-hi);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #results {
+    display: none;
+    margin-top: 18px;
+    max-width: 100%;
+  }
+  #results h3 {
+    margin: 16px 0 6px 0;
+    font-size: 14px;
+    color: var(--green-hi);
+    letter-spacing: 0.2px;
+  }
+  #results img {
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #fff;
+  }
+  .preset-row {
+    margin: 0 0 14px 0;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    max-width: 100%;
+  }
+  .preset-row label {
+    color: var(--muted);
+    font-size: 12px;
+    margin-right: 6px;
+    white-space: nowrap;
+  }
+  #metrics {
+    display: none;
+    margin-top: 18px;
+    max-width: 900px;
+  }
+  #metrics h3 {
+    margin: 16px 0 6px 0;
+    font-size: 14px;
+    color: var(--green-hi);
+    letter-spacing: 0.2px;
+  }
+  #metrics .note {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 2px 0 8px 0;
+  }
+  .metrics-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    background: var(--panel);
+  }
+  .metrics-table th, .metrics-table td {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+  .metrics-table th {
+    background: var(--panel-2);
+    color: var(--purple-hi);
+    font-weight: 600;
+  }
+  .metrics-table td:first-child { color: var(--text); }
+  .metrics-table td:nth-child(2) {
+    color: var(--green-hi);
+    font-weight: 600;
+    font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  }
+  .metrics-table td:last-child { color: var(--muted); font-size: 12px; }
+  details { margin-top: 14px; max-width: 900px; color: var(--muted); }
+  summary { cursor: pointer; color: var(--purple-hi); font-size: 13px; }
+  details code { background: var(--panel-2); padding: 1px 4px; border-radius: 3px; color: var(--text); }
+  pre {
+    background: var(--panel-2); padding: 10px;
+    border: 1px solid var(--border); border-radius: 4px;
+    font-size: 12px; overflow-x: auto;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<h1>Редактор препятствий для FHP</h1>
+
+<div class="top">
+  <div class="col">
+    <label>WIDTH</label>
+    <input id="w" type="number" value="512" min="32" max="2048" step="16">
+  </div>
+  <div class="col">
+    <label>HEIGHT</label>
+    <input id="h" type="number" value="128" min="32" max="512" step="16">
+  </div>
+  <div class="col">
+    <label>Масштаб</label>
+    <input id="scale" type="number" value="2" min="1" max="8" step="1">
+  </div>
+  <div class="col">
+    <button id="resize">Применить размер</button>
+  </div>
+  <div class="col tools">
+    <label>Инструмент</label>
+    <div class="tools">
+      <button data-tool="brush" class="tool active">Кисть</button>
+      <button data-tool="erase" class="tool">Ластик</button>
+      <button data-tool="rect"  class="tool">Прямоуг.</button>
+      <button data-tool="circle" class="tool">Круг</button>
+    </div>
+  </div>
+  <div class="col">
+    <label>Радиус кисти</label>
+    <input id="brush" type="number" value="3" min="1" max="40" step="1">
+  </div>
+  <div class="col">
+    <button id="walls">Канал</button>
+    <button id="clear" class="danger" style="margin-top:4px">Очистить</button>
+  </div>
+  <div class="col">
+    <label>Шагов симуляции</label>
+    <input id="steps" type="number" value="8000" min="2000" max="50000" step="1000">
+  </div>
+  <div class="col">
+    <label>Массовая сила</label>
+    <input id="bf" type="number" value="0.0012" min="0.0001" max="0.01" step="0.0001">
+  </div>
+  <div class="col">
+    <button id="run" class="primary" title="Сохраняет wall.csv, компилирует и запускает CA.exe, показывает картинку">Запустить симуляцию ▶</button>
+    <button id="export" style="margin-top:4px">Только экспорт wall.csv</button>
+  </div>
+</div>
+
+<div class="preset-row">
+  <label>Академические пресеты Кармана:</label>
+  <button id="preset-cylinder" title="Schäfer-Turek 1996 · St≈0.30 при Re≈100">Цилиндр</button>
+  <button id="preset-square"   title="Okajima 1982 · St≈0.135">Квадрат</button>
+  <button id="preset-dshape"   title="Bearman-Trueman 1972 · St≈0.24, плоский след">D-форма</button>
+  <button id="preset-diamond"  title="Saha 2013 · St≈0.16, острые углы">Ромб 45°</button>
+  <button id="preset-tandem"   title="Igarashi 1981 · два цилиндра, зазор=3D">Тандем</button>
+  <button id="preset-splitter" title="Roshko 1955, Apelt 1973 · подавление срыва вихрей">Цилиндр + рассекающая пластина</button>
+</div>
+
+<details class="advanced">
+  <summary>Расширенные параметры симулятора</summary>
+  <div class="advanced-grid">
+    <div class="col">
+      <label title="0 = классы эквивалентности, авторский режим; 1 = канонический XOR Wolf-Gladrow. Влияет на детальный баланс столкновений.">COLLISION_MODE</label>
+      <select id="collision_mode">
+        <option value="1" selected>1 — канонический XOR</option>
+        <option value="0">0 — классы эквивалентности</option>
+      </select>
+    </div>
+    <div class="col">
+      <label title="d ≡ ρ/7, начальная заполненность ячеек. Влияет на ν по Wolf-Gladrow: минимум вязкости около d≈0.18.">INITIAL_DENSITY</label>
+      <input id="initial_density" type="number" value="0.3" min="0.05" max="0.95" step="0.01">
+    </div>
+    <div class="col">
+      <label title="Шаги релаксации перед сбором статистики. 0 = авто = max(1000, STEPS/5).">RELAX_TIME</label>
+      <input id="relax_time" type="number" value="0" min="0" max="100000" step="500">
+    </div>
+    <div class="col">
+      <label class="checkbox" title="0 = чистый Пуазёйль (тогда CA.cpp пишет viscosity.txt с ν измеренной), 1 = с препятствием из wall.csv">
+        <input id="enable_obstacle" type="checkbox" checked>
+        ENABLE_OBSTACLE
+      </label>
+    </div>
+    <div class="col">
+      <label class="checkbox" title="Логирует drift mass/px/py каждые 50 шагов в conservation.csv — проверка точного сохранения коллизий.">
+        <input id="mass_momentum_test" type="checkbox">
+        MASS_MOMENTUM_TEST
+      </label>
+    </div>
+  </div>
+</details>
+
+<canvas id="cv"></canvas>
+<div id="status">Готово. Левая кнопка мыши — рисовать, правая — стирать.</div>
+
+<div id="progress">
+  <div><span class="spinner"></span><b id="progress-label">Запускаю...</b></div>
+  <div id="progress-detail" style="margin-top:6px; color:#888; font-size:12px;"></div>
+</div>
+
+<div id="results">
+  <h3>Мгновенная завихренность — дорожка Кармана</h3>
+  <img id="img-vort-snap">
+  <h3>Мгновенное поле скоростей</h3>
+  <img id="img-snap">
+  <h3>Усреднённая по времени завихренность</h3>
+  <img id="img-vort-avg">
+  <h3>Усреднённое по времени поле скоростей</h3>
+  <img id="img-avg">
+  <h3>1D-профиль u_x(y)</h3>
+  <img id="img-prof">
+</div>
+
+<div id="metrics">
+  <h3>Описательные статистики</h3>
+  <div class="note" id="m-note"></div>
+  <table class="metrics-table">
+    <thead>
+      <tr><th style="width:34%">Параметр</th><th style="width:22%">Значение</th><th>Источник / формула</th></tr>
+    </thead>
+    <tbody>
+      <tr data-row="reynolds"><td>Reynolds Re</td><td id="m-re">—</td><td>U_mean · D / ν<sub>theor</sub></td></tr>
+      <tr data-row="strouhal"><td>Strouhal St</td><td id="m-st">—</td><td>f_peak · D / U_mean; эталон Turek-Schäfer Re=100: <b>0.300</b></td></tr>
+      <tr data-row="mach"><td>Mach Ma</td><td id="m-ma">—</td><td>u_max / c_s; Ma &lt; 0.1 — линейный режим, Ma &gt; 0.2 — Mach²-поправки</td></tr>
+      <tr data-row="cs"><td>Скорость звука c_s</td><td id="m-cs">—</td><td>√(3/7) ≈ 0.6547</td></tr>
+      <tr data-row="nu_t"><td>ν теоретическая</td><td id="m-nu-t">—</td><td>Wolf-Gladrow: 1/[28·d·(1−d)·(1−8d(1−d)/7)] − 1/8</td></tr>
+      <tr data-row="nu_m"><td>ν измеренная</td><td id="m-nu-m">—</td><td>g(d)·F·H² / (8·u_max), Пуазейль</td></tr>
+      <tr data-row="umax"><td>u_max</td><td id="m-umax">—</td><td>пик 1D-профиля Пуазейля</td></tr>
+      <tr data-row="umean"><td>U_mean</td><td id="m-umean">—</td><td>(2/3) · u_max, средняя по сечению</td></tr>
+      <tr data-row="fpeak"><td>Частота срыва вихрей f_peak</td><td id="m-fpk">—</td><td>FFT(u_y) зонда в следе за 3D от препятствия, 1/шаг</td></tr>
+      <tr data-row="D"><td>Диаметр D</td><td id="m-d">—</td><td>2 · OBSTACLE_RADIUS, ячейки решётки</td></tr>
+      <tr data-row="dens"><td>Плотность d</td><td id="m-dens">—</td><td>ρ_mean / 7</td></tr>
+      <tr data-row="nfluid"><td>Число ячеек жидкости</td><td id="m-nf">—</td><td>число ячеек без стен</td></tr>
+      <tr data-row="grid"><td>Сетка</td><td id="m-grid">—</td><td>WIDTH × HEIGHT, ячейки решётки</td></tr>
+      <tr data-row="steps"><td>Шагов симуляции</td><td id="m-steps">—</td><td>STEPS</td></tr>
+      <tr data-row="bf"><td>Массовая сила</td><td id="m-bf">—</td><td>BODY_FORCE_PROB · |candidates|</td></tr>
+      <tr data-row="coll"><td>Режим столкновений</td><td id="m-coll">—</td><td>0 = классы эквивалентности, авторский; 1 = канонический XOR Wolf-Gladrow</td></tr>
+    </tbody>
+  </table>
+
+  <div id="comparison" style="display:none; margin-top:22px">
+    <h3>Сравнение с эталонами для активного пресета</h3>
+    <div class="note" id="comp-preset-name"></div>
+    <table class="metrics-table">
+      <thead>
+        <tr>
+          <th style="width:30%">Источник</th>
+          <th style="width:14%">St</th>
+          <th style="width:14%">C<sub>d</sub> средн.</th>
+          <th style="width:14%">C<sub>L</sub> ампл.</th>
+          <th style="width:14%">Re цель</th>
+          <th>Δ St от литературы</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Эта работа (FHP-III)</b></td>
+          <td id="comp-fhp-st">—</td>
+          <td title="LGCA не интегрирует силу на препятствии — Cd/CL не определены">n/a</td>
+          <td>n/a</td>
+          <td id="comp-fhp-re">—</td>
+          <td id="comp-fhp-dev">—</td>
+        </tr>
+        <tr>
+          <td>OpenFOAM (этот проект)</td>
+          <td id="comp-of-st">—</td>
+          <td id="comp-of-cd">—</td>
+          <td id="comp-of-cl">—</td>
+          <td id="comp-of-re">—</td>
+          <td id="comp-of-dev">—</td>
+        </tr>
+        <tr>
+          <td>Академическая литература</td>
+          <td id="comp-lit-st">—</td>
+          <td id="comp-lit-cd">—</td>
+          <td id="comp-lit-cl">—</td>
+          <td id="comp-lit-re">—</td>
+          <td>0 (эталон)</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="note" id="comp-source" style="margin-top:6px"></div>
+    <div class="note" style="margin-top:4px; color: var(--muted)">
+      Внимание: FHP-III калиброван на body_force=0.0012 для геометрии Цилиндра 512×128 r=16; фактическое Re≈50–100 в зависимости от d.
+      Для других пресетов и параметров фактическое Re отличается от целевого — сравнение по St остаётся осмысленным как индикатор режима срыва вихрей.
+    </div>
+  </div>
+</div>
+
+<details>
+  <summary>Как применить к симуляции</summary>
+  <ol>
+    <li>Нарисуйте препятствия. Кисть/прямоугольник/круг — для разных форм; обязательно нарисуйте стенки канала (кнопка «Канал»).</li>
+    <li>Нажмите <b>Экспорт wall.csv</b> и сохраните файл в папку с <code>CA.exe</code>.</li>
+    <li>Скомпилируйте симулятор с теми же WIDTH и HEIGHT, что указаны вверху:
+      <pre>g++ -std=c++17 -O2 -DCOLLISION_MODE=1 -DWIDTH_VAL=<i>W</i> -DHEIGHT_VAL=<i>H</i> CA.cpp -o CA.exe</pre>
+    </li>
+    <li>Запустите <code>CA.exe</code>. Он автоматически прочитает <code>wall.csv</code> и наложит вашу геометрию вместо круглого цилиндра.</li>
+    <li>Визуализируйте: <code>python main.py</code>.</li>
+  </ol>
+  <p><b>Внимание:</b> размер CSV должен совпадать с размером, с которым скомпилирован <code>CA.exe</code>. Если не совпадает — CSV игнорируется, рисуется стандартный цилиндр.</p>
+</details>
+
+<script>
+"use strict";
+
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d", { willReadFrequently: true });
+let W = 512, H = 128, scale = 2;
+let walls = null;
+let tool = "brush";
+let drawing = false;
+let dragStart = null;
+let snapshot = null; 
+
+function init(newW, newH, newScale) {
+    W = newW; H = newH; scale = newScale;
+    cv.width = W * scale;
+    cv.height = H * scale;
+    walls = new Uint8Array(W * H);
+    redraw();
+    setStatus(`Сетка ${W}×${H}, масштаб ×${scale}.`);
+}
+
+function redraw() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = "#7c3aed";
+    for (let y = 0; y < H; ++y) {
+        for (let x = 0; x < W; ++x) {
+            if (walls[y * W + x]) {
+                ctx.fillRect(x * scale, y * scale, scale, scale);
+            }
+        }
+    }
+}
+
+function setStatus(s) {
+    document.getElementById("status").textContent = s;
+}
+
+function cellAt(evt) {
+    const r = cv.getBoundingClientRect();
+    const px = (evt.clientX - r.left) / scale;
+    const py = (evt.clientY - r.top) / scale;
+    return {
+        x: Math.max(0, Math.min(W - 1, Math.floor(px))),
+        y: Math.max(0, Math.min(H - 1, Math.floor(py)))
+    };
+}
+
+function paintCircle(cx, cy, rad, val) {
+    for (let y = Math.max(0, cy - rad); y <= Math.min(H - 1, cy + rad); ++y) {
+        for (let x = Math.max(0, cx - rad); x <= Math.min(W - 1, cx + rad); ++x) {
+            const dx = x - cx, dy = y - cy;
+            if (dx * dx + dy * dy <= rad * rad) {
+                walls[y * W + x] = val;
+            }
+        }
+    }
+}
+
+function paintRect(x0, y0, x1, y1, val) {
+    const a = Math.max(0, Math.min(x0, x1));
+    const b = Math.min(W - 1, Math.max(x0, x1));
+    const c = Math.max(0, Math.min(y0, y1));
+    const d = Math.min(H - 1, Math.max(y0, y1));
+    for (let y = c; y <= d; ++y)
+        for (let x = a; x <= b; ++x)
+            walls[y * W + x] = val;
+}
+
+function paintSquare(cx, cy, halfSide, val) {
+    paintRect(cx - halfSide, cy - halfSide, cx + halfSide, cy + halfSide, val);
+}
+
+function paintDiamond(cx, cy, halfDiag, val) {
+    for (let y = Math.max(0, cy - halfDiag); y <= Math.min(H - 1, cy + halfDiag); ++y) {
+        const dy = Math.abs(y - cy);
+        const dxMax = halfDiag - dy;
+        for (let x = Math.max(0, cx - dxMax); x <= Math.min(W - 1, cx + dxMax); ++x) {
+            walls[y * W + x] = val;
+        }
+    }
+}
+
+function paintHalfCircle(cx, cy, rad, val, flatSide) {
+    for (let y = Math.max(0, cy - rad); y <= Math.min(H - 1, cy + rad); ++y) {
+        for (let x = Math.max(0, cx - rad); x <= Math.min(W - 1, cx + rad); ++x) {
+            const dx = x - cx, dy = y - cy;
+            if (dx * dx + dy * dy > rad * rad) continue;
+            if (flatSide === 'right' && dx > 0) continue;
+            if (flatSide === 'left'  && dx < 0) continue;
+            walls[y * W + x] = val;
+        }
+    }
+}
+
+function addChannelWalls() {
+    for (let x = 0; x < W; ++x) {
+        walls[x] = 1;
+        walls[(H - 1) * W + x] = 1;
+    }
+}
+
+cv.addEventListener("contextmenu", e => e.preventDefault());
+
+cv.addEventListener("mousedown", evt => {
+    drawing = true;
+    const c = cellAt(evt);
+    const val = (evt.button === 2 || tool === "erase") ? 0 : 1;
+    if (tool === "brush" || tool === "erase") {
+        const rad = parseInt(document.getElementById("brush").value);
+        paintCircle(c.x, c.y, rad, val);
+        redraw();
+    } else if (tool === "rect" || tool === "circle") {
+        dragStart = { ...c, val };
+        snapshot = ctx.getImageData(0, 0, cv.width, cv.height);
+    }
+});
+
+cv.addEventListener("mousemove", evt => {
+    if (!drawing) return;
+    const c = cellAt(evt);
+    const val = (evt.button === 2 || tool === "erase") ? 0 : 1;
+    if (tool === "brush" || tool === "erase") {
+        const rad = parseInt(document.getElementById("brush").value);
+        paintCircle(c.x, c.y, rad, val);
+        redraw();
+    } else if (tool === "rect" && dragStart) {
+        ctx.putImageData(snapshot, 0, 0);
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(
+            Math.min(dragStart.x, c.x) * scale,
+            Math.min(dragStart.y, c.y) * scale,
+            (Math.abs(c.x - dragStart.x) + 1) * scale,
+            (Math.abs(c.y - dragStart.y) + 1) * scale
+        );
+    } else if (tool === "circle" && dragStart) {
+        ctx.putImageData(snapshot, 0, 0);
+        const rad = Math.round(Math.sqrt(
+            (c.x - dragStart.x) ** 2 + (c.y - dragStart.y) ** 2));
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc((dragStart.x + 0.5) * scale, (dragStart.y + 0.5) * scale,
+                rad * scale, 0, 2 * Math.PI);
+        ctx.stroke();
+    }
+});
+
+cv.addEventListener("mouseup", evt => {
+    if (!drawing) return;
+    const c = cellAt(evt);
+    const val = (evt.button === 2) ? 0 : (dragStart ? dragStart.val : 1);
+    if (tool === "rect" && dragStart) {
+        paintRect(dragStart.x, dragStart.y, c.x, c.y, val);
+        redraw();
+    } else if (tool === "circle" && dragStart) {
+        const rad = Math.round(Math.sqrt(
+            (c.x - dragStart.x) ** 2 + (c.y - dragStart.y) ** 2));
+        paintCircle(dragStart.x, dragStart.y, rad, val);
+        redraw();
+    }
+    drawing = false;
+    dragStart = null;
+    snapshot = null;
+});
+
+const TOOL_NAMES = { brush: "кисть", erase: "ластик", rect: "прямоугольник", circle: "круг" };
+document.querySelectorAll("[data-tool]").forEach(btn => {
+    btn.addEventListener("click", () => {
+        tool = btn.dataset.tool;
+        document.querySelectorAll("[data-tool]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        setStatus(`Инструмент: ${TOOL_NAMES[tool] || tool}`);
+    });
+});
+
+document.getElementById("resize").addEventListener("click", () => {
+    init(
+        parseInt(document.getElementById("w").value),
+        parseInt(document.getElementById("h").value),
+        parseInt(document.getElementById("scale").value)
+    );
+});
+
+document.getElementById("clear").addEventListener("click", () => {
+    walls.fill(0);
+    activePreset = null;
+    redraw();
+    setStatus("Очищено.");
+});
+
+document.getElementById("walls").addEventListener("click", () => {
+    addChannelWalls();
+    redraw();
+    setStatus("Добавлены стены канала сверху и снизу.");
+});
+
+const PRESETS = {
+    cylinder: {
+        title: "Цилиндр",
+        desc:  "Schäfer-Turek 1996. Канонический бенчмарк; ожидаемый St ≈ 0.30 при Re ≈ 100.",
+        W: 512, H: 128, steps: 8000, bf: 0.0012,
+        paint: () => {
+            paintCircle(Math.floor(W / 4), Math.floor(H / 2), Math.floor(H / 8), 1);
+        },
+        reference: {
+            Re_target: 100,
+            St_lit: 0.300,    Cd_lit: 3.22,  CL_amp_lit: 1.00,
+            St_lit_source: "Schäfer & Turek 1996 (DFG benchmark 2D-2); Williamson 1989; Park-Kwon-Choi 1998 St=0.165 при Re=160 экстраполировано к 100",
+            of: { St: 0.300, Cd: 3.074, CL_amp: 0.798,
+                  note: "reference/openfoam/ — pimpleFoam, ~35k cells, 6 sec sim" },
+        },
+    },
+    square: {
+        title: "Квадратный цилиндр",
+        desc:  "Okajima 1982. Фиксированные точки отрыва на углах; ожидаемый St ≈ 0.145.",
+        W: 512, H: 128, steps: 8000, bf: 0.0012,
+        paint: () => {
+            paintSquare(Math.floor(W / 4), Math.floor(H / 2), Math.floor(H / 8), 1);
+        },
+        reference: {
+            Re_target: 100,
+            St_lit: 0.145,    Cd_lit: 1.51,  CL_amp_lit: 0.19,
+            St_lit_source: "Okajima 1982 (JFM 123: St=0.135-0.142); Sohankar-Norberg-Davidson 1998 (Phys.Fluids 10: St=0.146, Cd=1.51); Robichaux-Balachandar-Vanka 1999 (Re=100: St=0.154)",
+            of: null,
+        },
+    },
+    dshape: {
+        title: "D-форма",
+        desc:  "Bearman-Trueman 1972. Плоский след усиливает срыв вихрей; ожидаемый St ≈ 0.23.",
+        W: 512, H: 128, steps: 8000, bf: 0.0012,
+        paint: () => {
+            paintHalfCircle(Math.floor(W / 4), Math.floor(H / 2), Math.floor(H / 8), 1, 'right');
+        },
+        reference: {
+            Re_target: 100,
+            St_lit: 0.235,    Cd_lit: 1.85,  CL_amp_lit: null,
+            St_lit_source: "Bearman & Trueman 1972 (Aero.Q. 23: St=0.21-0.24 в зависимости от aspect ratio); Park-Choi 1999 (Re=100 для прямоугольника со скруглённым передним краем); Nakamura-Nakashima 1986",
+            of: null,
+        },
+    },
+    diamond: {
+        title: "Ромб",
+        desc:  "Saha 2013. Острые передние и задние углы; ожидаемый St ≈ 0.16.",
+        W: 512, H: 128, steps: 8000, bf: 0.0012,
+        paint: () => {
+            paintDiamond(Math.floor(W / 4), Math.floor(H / 2), Math.floor(H / 8), 1);
+        },
+        reference: {
+            Re_target: 100,
+            St_lit: 0.165,    Cd_lit: 1.61,  CL_amp_lit: null,
+            St_lit_source: "Kim & Sohn 2006 (Re=100: St=0.165); Saha 2013 (Phys.Rev.E 87: St=0.158, Cd=1.59); Yoon-Yang-Choi 2010 (St=0.15-0.17 для α=45°)",
+            of: null,
+        },
+    },
+    tandem: {
+        title: "Тандем цилиндров",
+        desc:  "Igarashi 1981. Два круга в линию с зазором 3D между центрами; интерференция следов зависит от L/D.",
+        W: 640, H: 128, steps: 10000, bf: 0.0012,
+        paint: () => {
+            const r = Math.floor(H / 8);
+            const cy = Math.floor(H / 2);
+            const cx1 = Math.floor(W / 5);
+            const cx2 = cx1 + 3 * (2 * r);
+            paintCircle(cx1, cy, r, 1);
+            paintCircle(cx2, cy, r, 1);
+        },
+        reference: {
+            Re_target: 100,
+            St_lit: 0.150,    Cd_lit: null,  CL_amp_lit: null,
+            St_lit_source: "Igarashi 1981 (Bull.JSME 24: L/D=3, co-shedding regime); Zdravkovich 1985 review (критическое расстояние L/D≈3.5-4); Slaouti-Stansby 1992 (Re=200, L/D=3: St_upstream≈0.135)",
+            of: null,
+        },
+    },
+    splitter: {
+        title: "Цилиндр + рассекающая пластина",
+        desc:  "Roshko 1955, Apelt 1973. Тонкая горизонтальная пластина за цилиндром длиной 2D подавляет срыв вихрей.",
+        W: 512, H: 128, steps: 10000, bf: 0.0012,
+        paint: () => {
+            const r = Math.floor(H / 8);
+            const cx = Math.floor(W / 4);
+            const cy = Math.floor(H / 2);
+            paintCircle(cx, cy, r, 1);
+            paintRect(cx + r, cy - 1, cx + r + 4 * r, cy, 1);
+        },
+        reference: {
+            Re_target: 100,
+            St_lit: 0.135,    Cd_lit: 0.94,  CL_amp_lit: null,
+            St_lit_source: "Roshko 1955 (NACA TN 3169 — оригинальная идея рассекающей пластины); Apelt-West-Szewczyk 1973 (JFM 61: L/D=2 → St≈0.135, Cd снижен ≈30% относительно цилиндра без пластины); Bearman 1965",
+            of: null,
+        },
+    },
+};
+
+let activePreset = null;
+
+function applyPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    document.getElementById("w").value = p.W;
+    document.getElementById("h").value = p.H;
+    document.getElementById("steps").value = p.steps;
+    document.getElementById("bf").value = p.bf;
+    init(p.W, p.H, parseInt(document.getElementById("scale").value));
+    addChannelWalls();
+    p.paint();
+    redraw();
+    activePreset = key;
+    setStatus(`Пресет «${p.title}» — ${p.desc}`);
+}
+
+for (const key of Object.keys(PRESETS)) {
+    const btn = document.getElementById(`preset-${key}`);
+    if (btn) btn.addEventListener("click", () => applyPreset(key));
+}
+
+document.getElementById("export").addEventListener("click", () => {
+    let s = `# WIDTH=${W} HEIGHT=${H}\n`;
+    const rows = [];
+    for (let y = 0; y < H; ++y) {
+        const row = [];
+        for (let x = 0; x < W; ++x) row.push(walls[y * W + x]);
+        rows.push(row.join(","));
+    }
+    s += rows.join("\n") + "\n";
+
+    const blob = new Blob([s], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "wall.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    let n_walls = 0;
+    for (let i = 0; i < walls.length; ++i) if (walls[i]) ++n_walls;
+    setStatus(`wall.csv сохранён · ${W}×${H} ячеек · ${n_walls} стен (${(100 * n_walls / walls.length).toFixed(1)}%).`);
+});
+
+function fmtNum(v, digits) {
+    if (v === null || v === undefined || Number.isNaN(v)) return null;
+    if (typeof v !== "number") return String(v);
+    if (Math.abs(v) >= 1000) return v.toFixed(0);
+    if (Math.abs(v) >= 10)   return v.toFixed(Math.min(digits, 2));
+    return v.toFixed(digits);
+}
+
+function renderMetrics(m) {
+    const block = document.getElementById("metrics");
+    if (!m) {
+        block.style.display = "none";
+        return;
+    }
+    block.style.display = "block";
+
+    const map = [
+        ["reynolds",               "m-re",    v => fmtNum(v, 2)],
+        ["strouhal",               "m-st",    v => fmtNum(v, 4)],
+        ["mach",                   "m-ma",    v => fmtNum(v, 4)],
+        ["c_s",                    "m-cs",    v => fmtNum(v, 4)],
+        ["nu_theoretical",         "m-nu-t",  v => fmtNum(v, 5)],
+        ["nu_measured",            "m-nu-m",  v => fmtNum(v, 5)],
+        ["u_max",                  "m-umax",  v => fmtNum(v, 4)],
+        ["u_mean",                 "m-umean", v => fmtNum(v, 4)],
+        ["f_peak",                 "m-fpk",   v => fmtNum(v, 6)],
+        ["obstacle_diameter",      "m-d",     v => String(v)],
+        ["density_d",              "m-dens",  v => fmtNum(v, 4)],
+        ["n_fluid_cells",          "m-nf",    v => String(v)],
+    ];
+    for (const [key, id, fmtFn] of map) {
+        const cell = document.getElementById(id);
+        if (!cell) continue;
+        const row = cell.closest("tr");
+        if (m[key] === null || m[key] === undefined) {
+            row.style.display = "none";
+        } else {
+            row.style.display = "";
+            cell.textContent = fmtFn(m[key]);
+        }
+    }
+    document.getElementById("m-grid").textContent  = `${m.width} × ${m.height}`;
+    document.getElementById("m-steps").textContent = String(m.steps);
+    document.getElementById("m-bf").textContent    = fmtNum(m.body_force, 6);
+    document.getElementById("m-coll").textContent  =
+        m.collision_mode === 1 ? "1 — канонический XOR" : "0 — классы эквивалентности";
+
+    const note = document.getElementById("m-note");
+    if (m.strouhal === null) {
+        note.textContent =
+            "⚠ Strouhal не вычислен: недостаточно данных в probe_uy.csv или нет чёткого пика FFT. " +
+            "Увеличьте «Шагов симуляции» или проверьте, что препятствие создаёт срыв вихрей.";
+    } else {
+        note.textContent = "";
+    }
+}
+
+function renderComparison(m) {
+    const block = document.getElementById("comparison");
+    if (!activePreset || !PRESETS[activePreset] || !PRESETS[activePreset].reference) {
+        block.style.display = "none";
+        return;
+    }
+    const p = PRESETS[activePreset];
+    const r = p.reference;
+    block.style.display = "block";
+
+    document.getElementById("comp-preset-name").textContent =
+        `Пресет: ${p.title}`;
+
+    const St_fhp = m && typeof m.strouhal === "number" ? m.strouhal : null;
+    const Re_fhp = m && typeof m.reynolds === "number" ? m.reynolds : null;
+
+    // Строка FHP-III
+    document.getElementById("comp-fhp-st").textContent =
+        St_fhp !== null ? St_fhp.toFixed(4) : "—";
+    document.getElementById("comp-fhp-re").textContent =
+        Re_fhp !== null ? Re_fhp.toFixed(0) : "—";
+    document.getElementById("comp-fhp-dev").textContent =
+        (St_fhp !== null && r.St_lit > 0)
+            ? ((St_fhp - r.St_lit) / r.St_lit * 100 >= 0 ? "+" : "") +
+              ((St_fhp - r.St_lit) / r.St_lit * 100).toFixed(1) + " %"
+            : "—";
+
+    // Строка OpenFOAM
+    if (r.of) {
+        document.getElementById("comp-of-st").textContent = r.of.St.toFixed(3);
+        document.getElementById("comp-of-cd").textContent = r.of.Cd.toFixed(2);
+        document.getElementById("comp-of-cl").textContent = r.of.CL_amp.toFixed(2);
+        document.getElementById("comp-of-re").textContent = String(r.Re_target);
+        document.getElementById("comp-of-dev").textContent =
+            (r.of.St !== null && r.St_lit > 0)
+                ? ((r.of.St - r.St_lit) / r.St_lit * 100 >= 0 ? "+" : "") +
+                  ((r.of.St - r.St_lit) / r.St_lit * 100).toFixed(1) + " %"
+                : "—";
+    } else {
+        document.getElementById("comp-of-st").textContent = "n/a";
+        document.getElementById("comp-of-cd").textContent = "n/a";
+        document.getElementById("comp-of-cl").textContent = "n/a";
+        document.getElementById("comp-of-re").textContent = "—";
+        document.getElementById("comp-of-dev").textContent = "—";
+    }
+
+    // Строка литературы
+    document.getElementById("comp-lit-st").textContent  = r.St_lit.toFixed(3);
+    document.getElementById("comp-lit-cd").textContent  = r.Cd_lit  !== null ? r.Cd_lit.toFixed(2)  : "—";
+    document.getElementById("comp-lit-cl").textContent  = r.CL_amp_lit !== null ? r.CL_amp_lit.toFixed(2) : "—";
+    document.getElementById("comp-lit-re").textContent  = String(r.Re_target);
+
+    document.getElementById("comp-source").textContent =
+        `Источник: ${r.St_lit_source}` + (r.of ? ` · OpenFOAM: ${r.of.note}` : "");
+}
+
+document.getElementById("run").addEventListener("click", async () => {
+    const steps = parseInt(document.getElementById("steps").value);
+    const bf = parseFloat(document.getElementById("bf").value);
+    const collision_mode     = parseInt(document.getElementById("collision_mode").value);
+    const initial_density    = parseFloat(document.getElementById("initial_density").value);
+    const relax_time         = parseInt(document.getElementById("relax_time").value);
+    const enable_obstacle    = document.getElementById("enable_obstacle").checked ? 1 : 0;
+    const mass_momentum_test = document.getElementById("mass_momentum_test").checked ? 1 : 0;
+    let n_walls = 0;
+    for (let i = 0; i < walls.length; ++i) if (walls[i]) ++n_walls;
+
+    const runBtn = document.getElementById("run");
+    const progress = document.getElementById("progress");
+    const results = document.getElementById("results");
+    const label = document.getElementById("progress-label");
+    const detail = document.getElementById("progress-detail");
+
+    runBtn.disabled = true;
+    results.style.display = "none";
+    document.getElementById("metrics").style.display = "none";
+    progress.style.display = "block";
+    label.textContent = "Компиляция CA.cpp...";
+
+    const estSec = Math.round((W * H * steps) / 5e7);
+    detail.textContent = `${W}×${H}, ${steps} шагов, ${n_walls} стен · оценка ~${estSec}с (компиляция + симуляция + отрисовка)`;
+    setStatus("Запрос отправлен серверу.");
+
+    let stage = 0;
+    const stages = [
+        "Компилирую CA.cpp...",
+        "Симуляция: пропускаем релаксацию...",
+        "Симуляция: набираем статистику...",
+        "Рендерю картинки в main.py...",
+    ];
+    const tick = setInterval(() => {
+        stage = Math.min(stage + 1, stages.length - 1);
+        label.textContent = stages[stage];
+    }, Math.max(3000, estSec * 200));
+
+    try {
+        const t0 = performance.now();
+        const resp = await fetch("/api/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                W, H, steps, body_force: bf,
+                collision_mode, initial_density, relax_time,
+                enable_obstacle, mass_momentum_test,
+                walls: Array.from(walls),
+            }),
+        });
+        clearInterval(tick);
+        const result = await resp.json();
+        if (!resp.ok) {
+            label.textContent = "❌ " + (result.error || resp.statusText);
+            detail.textContent = "";
+            setStatus("Ошибка симуляции");
+            return;
+        }
+        const took = ((performance.now() - t0) / 1000).toFixed(1);
+        progress.style.display = "none";
+        results.style.display = "block";
+        document.getElementById("img-vort-snap").src = result.images.vorticity_snapshot || "";
+        document.getElementById("img-snap").src      = result.images.snapshot;
+        document.getElementById("img-vort-avg").src  = result.images.vorticity_average || "";
+        document.getElementById("img-avg").src       = result.images.average;
+        document.getElementById("img-prof").src      = result.images.profile;
+        renderMetrics(result.metrics);
+        renderComparison(result.metrics);
+        setStatus(`✓ Симуляция готова за ${took}с (сервер: ${result.elapsed_sec}с).`);
+        results.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+        clearInterval(tick);
+        label.textContent = "❌ Сервер недоступен";
+        detail.textContent = "Запустите 'python run_pipeline.py' и обновите страницу.";
+        setStatus("Ошибка: " + e.message);
+    } finally {
+        runBtn.disabled = false;
+    }
+});
+
+init(W, H, scale);
+</script>
+</body>
+</html>

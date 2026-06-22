@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| Velocity field. Inflow is parabolic Turek-Schäfer profile:                  |
+|   U_x(y) = 4 * U_m * y * (H - y) / H^2,   U_m = 1.5 m/s, H = 0.41 m.        |
+| Mean inflow velocity = (2/3)*U_m = 1.0 m/s -> Re = 100.                     |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    inlet
+    {
+        type            codedFixedValue;
+        value           uniform (0 0 0);
+        name            parabolicInlet;
+        code
+        #{
+            const fvPatch& boundaryPatch = patch();
+            const vectorField& Cf = boundaryPatch.Cf();
+            vectorField& field = *this;
+
+            const scalar Um = 1.5;       // max velocity (Turek-Schäfer)
+            const scalar H  = 0.41;
+
+            forAll(Cf, i)
+            {
+                scalar y = Cf[i].y();
+                scalar u = 4.0 * Um * y * (H - y) / (H * H);
+                field[i] = vector(u, 0, 0);
+            }
+        #};
+    }
+
+    outlet
+    {
+        type            zeroGradient;
+    }
+
+    walls
+    {
+        type            noSlip;
+    }
+
+    cylinder
+    {
+        type            noSlip;
+    }
+
+    frontAndBack
+    {
+        type            empty;
+    }
+}

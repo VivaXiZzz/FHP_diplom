@@ -1,0 +1,101 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| Cut a cylinder out of the channel and refine cells near its surface.        |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      snappyHexMeshDict;
+}
+
+castellatedMesh true;
+snap            true;
+addLayers       false;          // No prism layers; cells around cylinder are
+                                 // refined enough for Re=100 laminar flow.
+
+geometry
+{
+    cylinder
+    {
+        type     searchableCylinder;
+        point1   (0.2 0.2 -1.0);
+        point2   (0.2 0.2  2.0);
+        radius   0.05;
+    }
+}
+
+castellatedMeshControls
+{
+    maxLocalCells       1000000;
+    maxGlobalCells      2000000;
+    minRefinementCells  10;
+    maxLoadUnbalance    0.10;
+    nCellsBetweenLevels 2;
+
+    features ();
+
+    refinementSurfaces
+    {
+        cylinder
+        {
+            level (3 3);            // refine 3 levels near the surface
+            patchInfo { type wall; }
+        }
+    }
+
+    resolveFeatureAngle 30;
+
+    refinementRegions
+    {
+        cylinder
+        {
+            mode      distance;
+            levels    ((0.05 2) (0.15 1));   // refine ~2D upstream/downstream
+        }
+    }
+
+    locationInMesh (1.0 0.1 0.005);          // any point in the FLUID region
+    allowFreeStandingZoneFaces true;
+}
+
+snapControls
+{
+    nSmoothPatch        3;
+    tolerance           2.0;
+    nSolveIter          30;
+    nRelaxIter          5;
+    nFeatureSnapIter    10;
+    implicitFeatureSnap false;
+    explicitFeatureSnap true;
+    multiRegionFeatureSnap false;
+}
+
+addLayersControls
+{
+    relativeSizes        true;
+    expansionRatio       1.0;
+    finalLayerThickness  0.3;
+    minThickness         0.1;
+    nGrow                0;
+    featureAngle         60;
+    nRelaxIter           3;
+    nSmoothSurfaceNormals 1;
+    nSmoothNormals       3;
+    nSmoothThickness     10;
+    maxFaceThicknessRatio 0.5;
+    maxThicknessToMedialRatio 0.3;
+    minMedianAxisAngle    90;
+    nBufferCellsNoExtrude 0;
+    nLayerIter            50;
+}
+
+meshQualityControls
+{
+    #include "meshQualityDict"
+    nSmoothScale 4;
+    errorReduction 0.75;
+}
+
+writeFlags ();
+mergeTolerance 1e-6;

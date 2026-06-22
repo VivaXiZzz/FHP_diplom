@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+
+# Логи
+*.log
+
+# Скомпилированные бинарники симулятора
+*.exe
+*.o
+*.obj
+*.pdb
+
+# История прогонов - воспроизводима из src/
+runs/
+
+# Старый хлам прошлых версий
+archive/
+
+# OpenFOAM: выкидываем генерируемое, оставляем постановку кейса + эталонные результаты
+reference/openfoam/[0-9]*/
+!reference/openfoam/0.orig/
+reference/openfoam/constant/polyMesh/
+reference/openfoam/dynamicCode/
+reference/openfoam/processor*/
+reference/openfoam/*.foam

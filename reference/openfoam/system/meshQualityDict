@@ -1,0 +1,4 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| Standard mesh quality criteria for snappyHexMesh.                          |
+\*---------------------------------------------------------------------------*/
+#includeEtc "caseDicts/meshQualityDict"

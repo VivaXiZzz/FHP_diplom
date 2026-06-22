@@ -1,0 +1,12 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| Laminar flow — Re=100 is far below transition.                              |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      turbulenceProperties;
+}
+
+simulationType  laminar;

@@ -1,0 +1,16 @@
+
+runs/
+archive/
+reference/
+.vscode/
+__pycache__/
+**/__pycache__/
+*.exe
+*.o
+*.pdb
+*.png
+*.gif
+*.csv
+README.md
+run.bat
+run.sh
